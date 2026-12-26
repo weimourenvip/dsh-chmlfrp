@@ -1,0 +1,23 @@
+# Go build outputs
+/dist/
+core/chmlfrp
+core/chmlfrp.exe
+*.test
+
+# Runtime data (portable directory next to binary)
+chmlfrp-data/
+*.pid
+
+# Embedded frpc binaries (downloaded at build time, never committed)
+!core/internal/embedded/bin/frpc
+!core/internal/embedded/bin/frpc.exe
+
+# Node / plugin packaging
+node_modules/
+*.tgz
+*.zip
+*.tar.gz
+
+# Editor / OS
+.DS_Store
+Thumbs.db

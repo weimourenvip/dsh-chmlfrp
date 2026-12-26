@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ChmlFrp tunnel manager",
+    "description": "Sign in with ChmlFrp SSO and manage tunnels through the standalone core program, with agent tools and a connection page.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.exe binary
+*.bin binary
+core/internal/embedded/bin/frpc binary
+core/internal/embedded/bin/frpc.exe binary

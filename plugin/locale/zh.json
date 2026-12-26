@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ChmlFrp 隧道管理",
+    "description": "通过 SSO 登录 ChmlFrp，并用独立的核心程序管理隧道：提供 AI 工具与连接/登录页。",
+    "detail": "docs/DETAIL.md"
+  }
+}

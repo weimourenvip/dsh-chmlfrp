@@ -1,0 +1,108 @@
+name: release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - name: Go vet and test
+        working-directory: core
+        run: |
+          gofmt -l .
+          go vet ./...
+          go test ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Plugin syntax check
+        run: |
+          node --check plugin/index.js
+          cp plugin/client.js /tmp/client.mjs
+          node --check /tmp/client.mjs
+          node -e "JSON.parse(require('fs').readFileSync('plugin/package.json','utf8')); console.log('package.json OK')"
+
+  build-core:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux,   goarch: amd64 }
+          - { goos: linux,   goarch: '386' }
+          - { goos: linux,   goarch: arm }
+          - { goos: linux,   goarch: arm64 }
+          - { goos: linux,   goarch: mips }
+          - { goos: linux,   goarch: mipsle }
+          - { goos: linux,   goarch: mips64 }
+          - { goos: linux,   goarch: mips64le }
+          - { goos: linux,   goarch: riscv64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: '386' }
+          - { goos: windows, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - name: Fetch ChmlFrp frpc
+        run: python3 scripts/fetch_frpc.py --os ${{ matrix.goos }} --arch ${{ matrix.goarch }}
+      - name: Build core
+        shell: bash
+        run: |
+          set -e
+          mkdir -p out
+          EXT=""
+          [ "${{ matrix.goos }}" = "windows" ] && EXT=".exe"
+          (cd core && CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o ../out/chmlfrp${EXT} ./cmd/chmlfrp)
+          cd out
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            mv chmlfrp.exe "chmlfrp-${{ matrix.goos }}-${{ matrix.goarch }}.exe"
+          else
+            tar -czf "chmlfrp-${{ matrix.goos }}-${{ matrix.goarch }}.tar.gz" chmlfrp
+            rm chmlfrp
+          fi
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: out/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    needs: [ test, build-core ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Pack plugin and collect artifacts
+        run: |
+          set -e
+          mkdir -p dist
+          find artifacts -type f -exec cp {} dist/ ;
+          (cd plugin && npm pack --pack-destination ../dist)
+          (cd dist && sha256sum * > SHA256SUMS.txt && ls -l)
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

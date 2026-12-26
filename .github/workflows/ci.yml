@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - name: gofmt/vet/test
+        working-directory: core
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JS syntax
+        run: |
+          node --check plugin/index.js
+          cp plugin/client.js /tmp/client.mjs && node --check /tmp/client.mjs
+          node -e "const p=JSON.parse(require('fs').readFileSync('plugin/package.json','utf8')); if(p.name!=='dsh-chmlfrp') process.exit(1); console.log('plugin manifest ok')"
