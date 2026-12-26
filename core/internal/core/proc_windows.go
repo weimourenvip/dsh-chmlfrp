@@ -21,12 +21,13 @@ func pidAlive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
-	h, err := syscall.OpenProcess(syscall.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	cmd := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	out, err := cmd.Output()
 	if err != nil {
 		return false
 	}
-	_ = syscall.CloseHandle(h)
-	return true
+	return strings.Contains(string(out), strconv.Itoa(pid))
 }
 
 func stopPID(pid int) {
