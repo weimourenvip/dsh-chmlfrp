@@ -97,7 +97,7 @@ jobs:
         run: |
           set -e
           mkdir -p dist
-          find artifacts -type f -exec cp {} dist/ ;
+          find artifacts -type f -exec cp {} dist/ +
           (cd plugin && npm pack --pack-destination ../dist)
           (cd dist && sha256sum * > SHA256SUMS.txt && ls -l)
       - name: Publish GitHub release
