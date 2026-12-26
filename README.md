@@ -48,7 +48,7 @@
   - `args`（一键参数）：`frpc -u <usertoken> -p <id1,id2> [--protocol quic]`
   - `config`（配置文件）：`/tunnel_config` → 写 ini/toml → `frpc -c`
   - 默认 `auto`：先 `args`，失败自动回落 `config`
-- 官方一键启动命令直接转发（`chmlfrp_run` 或插件页/终端输入 `-u ... -p ...`、`frpc -c ...`），**不需要 SSO 登录**，也支持 `chmlfrp://<token>/start/<id>` 形式（实验性解析）
+- 官方一键启动命令直接转发（`chmlfrp_run` 或插件页/终端输入 `-u ... -p ...`、`frpc -c ...`），**不需要 SSO 登录**（暂不解析 `chmlfrp://` 深链）
 - 插件页（DSH → 插件 → dsh-chmlfrp）：核心连接（测试/保存/断开）、SSO 登录/刷新/登出、隧道列表 + 启动、本地实例停止/重启/日志
 - 终端交互模式：打印连接地址后可粘贴官方启动参数，支持 `list`/`stop`/`restart`/`log`/`revoke`/`help`/`quit`
 - 端口固定 19600；冲突时（交互模式）可选换端口 / 结束占用进程重试 / 退出
@@ -148,7 +148,7 @@ docs/ARCHITECTURE.md      架构、API、数据流说明
 - 无独立 Web UI（核心只有终端 + HTTP API）。
 - 无安装程序、无开机自启（可由智能体/用户自行设置）。
 - 仅支持 ChmlFrp 这一家。
-- 一键启动链接解析目前以官方参数为主；`chmlfrp://` 为实验性支持。
+- 一键启动仅支持官方命令行参数/启动代码（暂不支持 `chmlfrp://` 深链）。
 - 正式登录仅 SSO，不提供账号密码登录。
 
 ## 许可证
