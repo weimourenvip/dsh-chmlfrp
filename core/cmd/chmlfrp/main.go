@@ -31,6 +31,7 @@ func stdinIsTerminal() bool {
 }
 
 func main() {
+	initConsole()
 	// Subcommand: chmlfrp exec [args...] -> run embedded frpc directly in foreground
 	if len(os.Args) > 1 && os.Args[1] == "exec" {
 		runExec(os.Args[2:])
@@ -53,7 +54,9 @@ func main() {
 		APIBase: *apiBase, Silent: *silent, KeepFrpc: *keepFrpc, NonInteractive: *noInteract,
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "初始化失败:", err)
+		msg := fmt.Sprintf("初始化失败：%v\n\n请检查：\n1) 是否有安全软件（如 360）拦截了写文件，可将本程序加入信任/白名单后重试；\n2) 或使用 --data-dir 指定一个可写目录（例如 --data-dir C:\\chmlfrp-data）。", err)
+		fmt.Fprintln(os.Stderr, msg)
+		showStartupError("ChmlFrp Core 启动失败", msg)
 		os.Exit(1)
 	}
 

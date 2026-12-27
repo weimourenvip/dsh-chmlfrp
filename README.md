@@ -84,7 +84,7 @@ chmod +x /tmp/chmlfrp && /tmp/chmlfrp
 
 ```
 $ ./chmlfrp            # Windows 双击 chmlfrp.exe
-  ChmlFrp Core v0.1.0 已启动
+  ChmlFrp Core v0.1.2 已启动
   连接地址: http://127.0.0.1:19600/?token=...&renew=...
   远程:     http://<你的IP>:19600/?token=...&renew=...
   >
@@ -109,7 +109,7 @@ https://github.com/weimourenvip/dsh-chmlfrp
 dsh plugin --profile <你的profile> add github:weimourenvip/dsh-chmlfrp
 ```
 
-**方式二（tgz）**：从 Release 下载 `dsh-chmlfrp-0.1.0.tgz`，Add plugin 里填该 tgz 的绝对路径；或 `dsh plugin ... add ./dsh-chmlfrp-0.1.0.tgz`。
+**方式二（tgz）**：从 Release 下载 `dsh-chmlfrp-<版本>.tgz`，Add plugin 里填该 tgz 的绝对路径；或 `dsh plugin ... add ./dsh-chmlfrp-<版本>.tgz`。
 
 **方式三（本地目录）**：克隆本仓库后，填仓库根目录的绝对路径。
 
@@ -142,7 +142,7 @@ npm pack --pack-destination dist
 Go 交叉编译支持列表见 `scripts/fetch_frpc.py`（与 ChmlFrp 下载中心平台一致）：
 Linux `amd64, 386, arm, arm64, mips, mipsle, mips64, mips64le, riscv64`；Windows `amd64, 386, arm64`。
 
-推送 tag（`v0.1.0`）会触发 GitHub Actions 构建全部平台核心 + 插件 tgz + `SHA256SUMS` 并发布 Release。
+推送 tag（如 `v0.1.2`）会触发 GitHub Actions 构建全部平台核心 + 插件 tgz + `SHA256SUMS` 并发布 Release。
 
 ## 安全说明
 
@@ -180,6 +180,12 @@ docs/                     架构说明（ARCHITECTURE.md）+ 插件详情（DETA
 - 仅支持 ChmlFrp 这一家。
 - 一键启动仅支持官方命令行参数/启动代码（暂不支持 `chmlfrp://` 深链）。
 - 正式登录仅 SSO，不提供账号密码登录。
+
+## 常见问题
+
+- **Windows 双击后窗口一闪而过、或提示数据目录 Access is denied**：多为安全软件（如 360 安全卫士）拦截了未知程序的写文件操作。请把 `chmlfrp.exe` 加入信任/白名单后重试，或使用 `--data-dir <可写目录>` 指定数据目录。程序在启动失败时会弹窗显示具体错误。
+- **中文显示乱码**：v0.1.2 起已在 Windows 控制台设置 UTF-8（65001）。
+- **端口 19600 被占用**：交互界面会提示换端口 / 结束占用进程重试 / 退出；脚本模式可用 `--port`。
 
 ## 许可证
 

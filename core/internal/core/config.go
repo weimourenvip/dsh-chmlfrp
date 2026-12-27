@@ -12,7 +12,7 @@ import (
 const (
 	DefaultPort       = 19600
 	DefaultBind       = "0.0.0.0"
-	Version           = "0.1.0"
+	Version           = "0.1.2"
 	authFileName      = "auth.json"
 	dataDirFolderName = "chmlfrp-data"
 )
