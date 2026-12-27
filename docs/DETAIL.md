@@ -16,7 +16,9 @@
 
 ## 获取并运行核心程序
 
-从 GitHub Release 下载对应平台文件：`chmlfrp-windows-<arch>.exe` 或 `chmlfrp-linux-<arch>.tar.gz`。
+最简单的方式：在插件页面「核心程序」栏点击【下载核心程序】按钮（按当前系统自动选择对应文件），浏览器会开始下载；下载后运行它，终端会打印连接地址。
+
+也可手动从 GitHub Release 下载：`chmlfrp-windows-<arch>.exe` 或 `chmlfrp-linux-<arch>.tar.gz`。
 可用 arch：Windows `386/amd64/arm64`；Linux `386/amd64/arm/arm64/mips/mipsle/mips64/mips64le/riscv64`。
 
 Windows（PowerShell，x64）：
@@ -48,7 +50,7 @@ chmod +x /tmp/chmlfrp && /tmp/chmlfrp
 - 核心程序默认监听 `0.0.0.0:19600`，使用明文 HTTP + 令牌鉴权；连接地址等同于控制凭据，请勿公开。
 - `chmlfrp_delete` 会删除隧道且不可恢复；`chmlfrp_start` 等操作会启动本机 frpc 进程。
 
-## 限制与注意事项（v0.1.0）
+## 限制与注意事项（v0.1.1）
 
 - 仅支持 ChmlFrp；仅支持 SSO 登录（不提供账号密码登录）。
 - 一键启动支持官方命令行参数（`-u/-p`、`-c`）转发；不解析 `chmlfrp://` 深链。

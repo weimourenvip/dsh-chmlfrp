@@ -1,6 +1,6 @@
 {
   "name": "dsh-chmlfrp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "ChmlFrp tunnel management for DSH: SSO sign-in kept in the plugin, tunnel operations through the standalone chmlfrp core program.",
   "type": "module",

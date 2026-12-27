@@ -311,12 +311,37 @@ export function apply(ctx) {
     return await withSsoCore('/api/start', { method: 'POST', body })
   }
 
+  const RELEASE_PAGE = 'https://github.com/weimourenvip/dsh-chmlfrp/releases/latest'
+  function coreDownloadInfo() {
+    const plat = process.platform
+    const arch = process.arch
+    let name = ''
+    if (plat === 'win32') {
+      if (arch === 'x64') name = 'chmlfrp-windows-amd64.exe'
+      else if (arch === 'ia32') name = 'chmlfrp-windows-386.exe'
+      else if (arch === 'arm64') name = 'chmlfrp-windows-arm64.exe'
+    } else if (plat === 'linux') {
+      const archMap = { x64: 'amd64', ia32: '386', arm64: 'arm64', arm: 'arm', mips: 'mips', mipsel: 'mipsle', mips64: 'mips64', mips64el: 'mips64le', riscv64: 'riscv64' }
+      if (archMap[arch]) name = 'chmlfrp-linux-' + archMap[arch] + '.tar.gz'
+    }
+    const supported = !!name
+    return {
+      platform: plat,
+      arch: arch,
+      supported: supported,
+      file_name: name,
+      url: supported ? RELEASE_PAGE + '/download/' + name : '',
+      release_page: RELEASE_PAGE,
+    }
+  }
+
   async function buildState() {
     const coreRec = await readGrant(CORE_KEY)
     const ssoRec = await readGrant(SSO_KEY)
     const out = {
       ok: true,
       authorize_url: AUTHORIZE_URL,
+      download: coreDownloadInfo(),
       core: { connected: false },
       account: ssoRec
         ? { logged_in: true, username: ssoRec.username || '', email: ssoRec.email || '', expires_at: ssoRec.expires_at || null }

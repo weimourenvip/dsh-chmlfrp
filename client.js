@@ -41,6 +41,7 @@ window.__ModuleLoader__.load({
       message: { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l4, rgba(60,160,90,0.5))', fontSize: 12 },
       pre: { margin: 0, padding: 8, borderRadius: 8, background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.1))', whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 12, maxHeight: 220, overflow: 'auto' },
       link: { color: 'var(--dsw-alias-label-link, #3b82f6)' },
+      linkBtn: { padding: '4px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l4, rgba(128,128,128,0.35))', background: 'var(--dsw-alias-bg-layer-3, transparent)', color: 'inherit', fontSize: 12, cursor: 'pointer', textDecoration: 'none', display: 'inline-block' },
     }
 
     function Panel() {
@@ -104,7 +105,20 @@ window.__ModuleLoader__.load({
                 h('button', { style: styles.btn, disabled: disabled, onClick: function () { run('core_clear', {}, '已断开核心连接') } }, '断开')
               )
             : h('div', null,
-                h('div', { style: styles.muted }, '在终端运行 chmlfrp 核心程序，把它打印的连接地址（含 token 与 renew）粘贴到这里，测试并保存。'),
+                h('div', { style: styles.muted }, '① 下载并运行核心程序（运行后终端会打印连接地址）。② 把连接地址粘贴到下面，测试并保存。'),
+                (function () {
+                  const dl = state.download || {}
+                  if (dl.supported && dl.url) {
+                    return h('div', { style: styles.row },
+                      h('a', { style: styles.linkBtn, href: dl.url, target: '_blank', rel: 'noreferrer' }, '下载核心程序（' + dl.file_name + '）'),
+                      h('a', { style: styles.link, href: dl.release_page || '#', target: '_blank', rel: 'noreferrer' }, '其他平台 / Release 页面')
+                    )
+                  }
+                  return h('div', { style: styles.row },
+                    h('span', { style: styles.muted }, '当前系统（' + (dl.platform || '?') + '/' + (dl.arch || '?') + '）暂无预构建核心程序：'),
+                    h('a', { style: styles.link, href: dl.release_page || '#', target: '_blank', rel: 'noreferrer' }, '前往 Release 页面手动下载')
+                  )
+                })(),
                 h('div', { style: styles.row },
                   h('input', { style: styles.input, placeholder: 'http://127.0.0.1:19600/?token=...&renew=...', value: address, onChange: function (e) { setAddress(e.target.value) } }),
                   h('button', { style: styles.btn, disabled: disabled, onClick: function () { run('core_test', { address: address }, '连接测试成功') } }, '测试连接'),

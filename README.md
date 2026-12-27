@@ -62,6 +62,8 @@
 - Windows：`chmlfrp-windows-amd64.exe`（按架构选）
 - Linux：`chmlfrp-linux-<arch>.tar.gz`
 
+> 也可以在插件页面「核心程序」栏点【下载核心程序】按钮，由浏览器按当前系统自动下载对应文件（见下文插件安装后的使用步骤）。
+
 Windows（PowerShell，x64）：
 
 ```powershell
