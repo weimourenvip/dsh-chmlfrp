@@ -77,14 +77,23 @@ $ ./chmlfrp            # Windows 双击 chmlfrp.exe
 
 ### 2. DSH 插件
 
-方式一（本地目录/链接）：
+本仓库根目录就是 DSH 插件 bundle（`package.json` + `cordis.patch.yml` + `index.js` + `client.js`），三种方式任选：
 
-```sh
-dsh plugin --profile <你的profile> add /绝对路径/到/本仓库/plugin
+**方式一（推荐，GitHub 地址）**：DSH Web → **Plugins → Add plugin**，填：
+
+```
+https://github.com/weimourenvip/dsh-chmlfrp
 ```
 
-方式二（tgz）：Release 里的 `dsh-chmlfrp-0.1.0.tgz`，在 DSH Web 的 **Plugins → Add plugin** 里填它的绝对路径，或
-`dsh plugin --profile <你的profile> add ./dsh-chmlfrp-0.1.0.tgz`。
+或命令行：
+
+```sh
+dsh plugin --profile <你的profile> add github:weimourenvip/dsh-chmlfrp
+```
+
+**方式二（tgz）**：从 Release 下载 `dsh-chmlfrp-0.1.0.tgz`，Add plugin 里填该 tgz 的绝对路径；或 `dsh plugin ... add ./dsh-chmlfrp-0.1.0.tgz`。
+
+**方式三（本地目录）**：克隆本仓库后，填仓库根目录的绝对路径。
 
 ## 使用
 
@@ -109,7 +118,7 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/chmlfrp ./cmd/chmlf
 cd ..
 
 # 3) 打包插件
-cd plugin && npm pack --pack-destination ../dist && cd ..
+npm pack --pack-destination dist
 ```
 
 Go 交叉编译支持列表见 `scripts/fetch_frpc.py`（与 ChmlFrp 下载中心平台一致）：
@@ -136,10 +145,13 @@ Linux `amd64, 386, arm, arm64, mips, mipsle, mips64, mips64le, riscv64`；Window
 ## 目录结构
 
 ```
+package.json              ┐
+cordis.patch.yml          │ DSH 插件 bundle（Host + Client）
+index.js / client.js      │ —— 位于仓库根目录，可直接用 GitHub 地址安装
+icon.svg / locale/        ┘
 core/                     Go 核心程序（单文件，内嵌 frpc）
-plugin/                   DSH 插件 bundle（Host + Client）
 scripts/                  fetch_frpc.py / build_core.py
-docs/ARCHITECTURE.md      架构、API、数据流说明
+docs/                     架构说明（ARCHITECTURE.md）+ 插件详情（DETAIL.md）
 .github/workflows/        CI + Release
 ```
 

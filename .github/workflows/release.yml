@@ -29,10 +29,10 @@ jobs:
           node-version: '22'
       - name: Plugin syntax check
         run: |
-          node --check plugin/index.js
-          cp plugin/client.js /tmp/client.mjs
+          node --check index.js
+          cp client.js /tmp/client.mjs
           node --check /tmp/client.mjs
-          node -e "JSON.parse(require('fs').readFileSync('plugin/package.json','utf8')); console.log('package.json OK')"
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log('package.json OK')"
 
   build-core:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
@@ -98,7 +98,7 @@ jobs:
           set -e
           mkdir -p dist
           find artifacts -type f -exec cp -t dist {} +
-          (cd plugin && npm pack --pack-destination ../dist)
+          npm pack --pack-destination dist
           (cd dist && sha256sum * > SHA256SUMS.txt && ls -l)
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/')
