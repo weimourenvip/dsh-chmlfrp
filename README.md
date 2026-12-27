@@ -62,6 +62,22 @@
 - Windows：`chmlfrp-windows-amd64.exe`（按架构选）
 - Linux：`chmlfrp-linux-<arch>.tar.gz`
 
+Windows（PowerShell，x64）：
+
+```powershell
+Invoke-WebRequest "https://github.com/weimourenvip/dsh-chmlfrp/releases/latest/download/chmlfrp-windows-amd64.exe" -OutFile "$env:USERPROFILE\Downloads\chmlfrp.exe"
+& "$env:USERPROFILE\Downloads\chmlfrp.exe"
+```
+
+Linux（x64）：
+
+```bash
+curl -fL https://github.com/weimourenvip/dsh-chmlfrp/releases/latest/download/chmlfrp-linux-amd64.tar.gz | tar -xz -C /tmp
+chmod +x /tmp/chmlfrp && /tmp/chmlfrp
+```
+
+其他架构把文件名里的 `amd64` 换成对应 arch（Windows：`386/amd64/arm64`；Linux：`386/amd64/arm/arm64/mips/mipsle/mips64/mips64le/riscv64`）。
+
 放到任意目录直接运行即可（绿色单文件，无安装程序）：
 
 ```

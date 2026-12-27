@@ -1,22 +1,57 @@
-# ChmlFrp 隧道管理（DSH 插件）
+# dsh-chmlfrp
 
-本插件用于在 DSH 中通过 AI 工具管理 ChmlFrp 隧道，配套一个**独立的核心程序**（单文件 `chmlfrp`）。
+在 DSH 中通过 ChmlFrp SSO 登录并管理隧道的第三方开源插件（与 ChmlFrp 官方无隶属关系）。
 
-## 组件分工
+## 组成
 
-- **核心程序 chmlfrp**：独立进程，负责 frpc 的下载/内嵌、启停、日志、本地 API。不存 SSO 登录态。
-- **DSH 插件（本插件）**：负责 ChmlFrp SSO 登录（access/refresh token 存在 DSH 凭据里）、提供给 AI 的工具、以及本页面的连接/登录界面。
-- 两者通过核心终端打印的本地/远程连接地址通信（地址内含一次性 session token 与长期 renew token）。
+- **本插件（dsh-chmlfrp）**：保存 ChmlFrp SSO 凭据（access/refresh token，存于 DSH credentials），注册 13 个 `chmlfrp_*` 工具，提供连接与登录页面。
+- **核心程序（chmlfrp）**：独立进程，内嵌 ChmlFrp 官方 frpc，负责 frpc 的启停、日志与本地 HTTP API。**不包含在本插件内，需要单独获取并运行。**
+- 两者通过核心程序在终端输出的连接地址通信。该地址包含 session token（每次核心启动重新生成，重启后失效）与 renew token（持久保存，用于自动续期）。
+
+## 前置条件
+
+- DSH >= 0.3.0-rc.5
+- 已获取并运行核心程序（见下节）
+- 拥有 ChmlFrp 账号（创建隧道需完成实名认证）
+
+## 获取并运行核心程序
+
+从 GitHub Release 下载对应平台文件：`chmlfrp-windows-<arch>.exe` 或 `chmlfrp-linux-<arch>.tar.gz`。
+可用 arch：Windows `386/amd64/arm64`；Linux `386/amd64/arm/arm64/mips/mipsle/mips64/mips64le/riscv64`。
+
+Windows（PowerShell，x64）：
+
+```powershell
+Invoke-WebRequest "https://github.com/weimourenvip/dsh-chmlfrp/releases/latest/download/chmlfrp-windows-amd64.exe" -OutFile "$env:USERPROFILE\Downloads\chmlfrp.exe"
+& "$env:USERPROFILE\Downloads\chmlfrp.exe"
+```
+
+Linux（x64）：
+
+```bash
+curl -fL https://github.com/weimourenvip/dsh-chmlfrp/releases/latest/download/chmlfrp-linux-amd64.tar.gz | tar -xz -C /tmp
+chmod +x /tmp/chmlfrp && /tmp/chmlfrp
+```
+
+（其他架构把文件名里的 `amd64` 换成对应 arch 即可。）
 
 ## 使用步骤
 
-1. 运行核心程序（Windows 双击 `chmlfrp.exe`，Linux 运行 `./chmlfrp`），终端会打印连接地址（含 token 与 renew）。
-2. 在本页「核心程序」一栏粘贴连接地址 → 测试连接 → 保存并连接。
-3. 在「账号（ChmlFrp SSO）」一栏点「打开授权页」，完成登录后把浏览器跳转回来的整条地址（含 `#access_token=...`）粘回来，提交并登录。
-4. 之后即可在本页或通过 AI 工具（`chmlfrp_*`）查看/创建/修改/删除/启动/停止隧道。
+1. 启动核心程序，复制终端打印的连接地址。
+2. 本页「核心程序」→ 粘贴地址 → 测试连接 → 保存并连接。
+3. 「账号（ChmlFrp SSO）」→ 打开授权页 → 登录后把浏览器回跳的完整地址粘贴回来 → 提交并登录。
+4. 之后可通过本页或 `chmlfrp_*` 工具查看/创建/修改/删除/启动/停止隧道。
 
-## 已知限制
+## 数据与权限
 
-- 正式登录只支持 ChmlFrp SSO（也支持官方一键启动命令直接启动，无需登录）。
-- 核心程序不自带 Web UI、不自带开机自启。
-- 默认端口 19600；核心监听 0.0.0.0，地址中带令牌，请勿在不可信网络中泄露连接地址。
+- SSO 凭据保存在 DSH credentials；核心程序不保存 SSO token。
+- 核心程序默认监听 `0.0.0.0:19600`，使用明文 HTTP + 令牌鉴权；连接地址等同于控制凭据，请勿公开。
+- `chmlfrp_delete` 会删除隧道且不可恢复；`chmlfrp_start` 等操作会启动本机 frpc 进程。
+
+## 限制与注意事项（v0.1.0）
+
+- 仅支持 ChmlFrp；仅支持 SSO 登录（不提供账号密码登录）。
+- 一键启动支持官方命令行参数（`-u/-p`、`-c`）转发；不解析 `chmlfrp://` 深链。
+- 核心程序无 Web UI、无安装程序、无开机自启。
+- 核心程序收到退出信号时默认停止本进程启动的 frpc（`--keep-frpc` 可保留）。
+- 工具调用遵循 DSH 的权限与审批设置。
