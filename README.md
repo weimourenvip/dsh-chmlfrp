@@ -1,191 +1,137 @@
-# dsh-chmlfrp
+# dsh-chmlfrp（ChmlFrp Core · MCP）
 
-在 DSH（DeepSeek Harness）里通过 AI 工具管理 [ChmlFrp](https://www.chmlfrp.cn/) 隧道。
+ChmlFrp 隧道管理的**独立核心程序**：单文件（Go），内嵌 ChmlFrp 官方 frpc，内置 **MCP（Model Context Protocol）HTTP 服务**。
+不再依赖 DSH 插件，任何支持 MCP 的客户端（DSH、Claude Desktop、Cursor 等）都可以直接连接。
 
-项目由两部分组成，**彻底分离**：
+> 第三方开源项目，与 ChmlFrp 官方无隶属关系；使用 ChmlFrp 服务请遵守其条款。
 
-- **核心程序 `chmlfrp`**：单文件（Go），内嵌 ChmlFrp 官方 frpc；负责 frpc 启停/日志/本地 HTTP API。不保存 SSO 登录态。
-- **DSH 插件 `dsh-chmlfrp`**：只做桥接——ChmlFrp SSO 登录（令牌仅存 DSH 凭据）、AI 工具（`chmlfrp_*`）、插件页里的连接/登录面板。
+## 特性
 
-> 第三方开源项目，非 ChmlFrp 官方产品。使用 ChmlFrp 服务时请遵守其条款。
+- 单文件、绿色运行：Windows / Linux 全平台（ChmlFrp 支持的所有架构），内嵌 frpc，无需另外安装
+- 内置 MCP HTTP 服务（Streamable HTTP / JSON-RPC 2.0），启动时打印可直接粘贴的 MCP 配置
+- MCP 工具：隧道列表、节点、启动/停止/重启、日志、生成配置、创建/修改/删除隧道、转发官方一键启动命令
+- SSO 登录（access/refresh token 存于核心数据目录 `sso.json`），自动续期
+- 无需登录即可用官方一键启动参数（`frpc -u <token> -p <ids>`）启动隧道
+- 无插件依赖；旧版 DSH 插件归档在 `legacy/v0.1.2-plugin/`（对应 tag `v0.1.2`）
 
-## 架构
+## 快速开始
 
-```
-           DSH（用户 + AI）
-                │
-   ┌────────────▼─────────────┐
-   │ DSH 插件 dsh-chmlfrp      │
-   │ · SSO 登录（存 credentials）│
-   │ · 工具：隧道查询/创建/修改/删除/启停/日志 │
-   │ · 插件页：连接核心 + 登录 + 隧道/实例 │
-   └────────────┬─────────────┘
-                │ 本地/远程 HTTP（session token → renew token）
-   ┌────────────▼─────────────┐
-   │ 核心程序 chmlfrp（单文件）  │
-   │ · 监听 0.0.0.0:19600      │
-   │ · 内嵌 ChmlFrp frpc       │
-   │ · 启停/日志/一键启动参数转发 │
-   │ · 不存 SSO token          │
-   └────────────┬─────────────┘
-                ▼
-        ChmlFrp API v2 + frpc
-```
+1. 从 GitHub Release 下载当前平台的 `chmlfrp-<os>-<arch>`（Windows 为 `.exe`，Linux 为 `.tar.gz`）并运行。
+2. 终端会打印 **MCP 端点 + 鉴权 token + 可直接粘贴的 MCP 配置**。
+3. 把配置填入你的 MCP 客户端（URL + `Authorization: Bearer <token>`）。
+4. SSO 登录：让 AI 调用 `chmlfrp_sso_login`（不传参数会返回授权链接；在浏览器登录 ChmlFrp 后，把回跳的完整地址作为 `url` 再传一次即可），或在终端输入 `sso` 按提示操作。
+5. 之后即可让 AI 调用 `chmlfrp_*` 工具管理隧道。
 
-### 两个令牌
-
-- **session token**：每次核心程序启动随机生成，用来认证 API 请求，重启即失效。
-- **renew token**：首次运行生成并持久化在核心数据目录（`auth.json`，0600），插件保存它；
-  session 失效（核心重启/轮换）时插件自动用 renew token 换取新 session，无需反复粘贴地址。
-- 核心终端打印的连接地址包含两者（`http://<IP>:19600/?token=<session>&renew=<renew>`），
-  插件里粘贴一次即可。
-
-## 功能（v0.1）
-
-- ChmlFrp 官方 SSO 登录（access/refresh token 仅存插件凭据 `ctx.credentials`，支持自动刷新/登出）
-- AI 工具：`chmlfrp_tunnels`、`chmlfrp_nodes`、`chmlfrp_status`、`chmlfrp_start`、`chmlfrp_stop`、`chmlfrp_restart`、`chmlfrp_logs`、`chmlfrp_instances`、`chmlfrp_config`、`chmlfrp_create`、`chmlfrp_update`、`chmlfrp_delete`、`chmlfrp_run`
-- 两种启动方式都支持：
-  - `args`（一键参数）：`frpc -u <usertoken> -p <id1,id2> [--protocol quic]`
-  - `config`（配置文件）：`/tunnel_config` → 写 ini/toml → `frpc -c`
-  - 默认 `auto`：先 `args`，失败自动回落 `config`
-- 官方一键启动命令直接转发（`chmlfrp_run` 或插件页/终端输入 `-u ... -p ...`、`frpc -c ...`），**不需要 SSO 登录**（暂不解析 `chmlfrp://` 深链）
-- 插件页（DSH → 插件 → dsh-chmlfrp）：核心连接（测试/保存/断开）、SSO 登录/刷新/登出、隧道列表 + 启动、本地实例停止/重启/日志
-- 终端交互模式：打印连接地址后可粘贴官方启动参数，支持 `list`/`stop`/`restart`/`log`/`revoke`/`help`/`quit`
-- 端口固定 19600；冲突时（交互模式）可选换端口 / 结束占用进程重试 / 退出
-
-## 安装
-
-### 1. 核心程序
-
-从 Release 下载对应平台文件（或自行构建）：
-
-- Windows：`chmlfrp-windows-amd64.exe`（按架构选）
-- Linux：`chmlfrp-linux-<arch>.tar.gz`
-
-> 也可以在插件页面「核心程序」栏点【下载核心程序】按钮，由浏览器按当前系统自动下载对应文件（见下文插件安装后的使用步骤）。
-
-Windows（PowerShell，x64）：
-
-```powershell
-Invoke-WebRequest "https://github.com/weimourenvip/dsh-chmlfrp/releases/latest/download/chmlfrp-windows-amd64.exe" -OutFile "$env:USERPROFILE\Downloads\chmlfrp.exe"
-& "$env:USERPROFILE\Downloads\chmlfrp.exe"
-```
-
-Linux（x64）：
-
-```bash
-curl -fL https://github.com/weimourenvip/dsh-chmlfrp/releases/latest/download/chmlfrp-linux-amd64.tar.gz | tar -xz -C /tmp
-chmod +x /tmp/chmlfrp && /tmp/chmlfrp
-```
-
-其他架构把文件名里的 `amd64` 换成对应 arch（Windows：`386/amd64/arm64`；Linux：`386/amd64/arm/arm64/mips/mipsle/mips64/mips64le/riscv64`）。
-
-放到任意目录直接运行即可（绿色单文件，无安装程序）：
+## 启动时打印的 MCP 配置（示例）
 
 ```
-$ ./chmlfrp            # Windows 双击 chmlfrp.exe
-  ChmlFrp Core v0.1.2 已启动
-  连接地址: http://127.0.0.1:19600/?token=...&renew=...
-  远程:     http://<你的IP>:19600/?token=...&renew=...
-  >
+====================================================================
+  ChmlFrp Core v0.2.0 已启动  (PID 12345)
+  监听:     http://0.0.0.0:19600
+  数据目录: D:\chmlfrp\chmlfrp-data
+  frpc:     D:\chmlfrp\chmlfrp-data\bin\frpc.exe
+--------------------------------------------------------------------
+  MCP HTTP 端点（Streamable HTTP, JSON-RPC 2.0）:
+    本地:   http://127.0.0.1:19600/mcp
+    远程:   http://192.168.1.10:19600/mcp
+  鉴权头（任一）:
+    Authorization: Bearer <token>
+    X-Chmlfrp-Core-Token: <token>
+--------------------------------------------------------------------
+  可直接粘贴给 MCP 客户端的配置（本地）:
+  {
+    "mcpServers": {
+      "chmlfrp": {
+        "type": "http",
+        "url": "http://127.0.0.1:19600/mcp",
+        "headers": { "Authorization": "Bearer <token>" }
+      }
+    }
+  }
+====================================================================
 ```
 
-数据目录默认在可执行文件旁的 `chmlfrp-data/`（不可写时回退到用户数据目录），可用 `--data-dir` 指定。
-常用参数：`--port 19600`、`--bind 0.0.0.0`、`--frpc <路径>`、`--non-interactive`、`--keep-frpc`。
+- token 是持久的（保存在 `chmlfrp-data/auth.json`，重启不变）；终端 `revoke` 可重置，重置后需把新配置更新到客户端。
+- 远程/局域网使用时把配置中的 `url` 换成对应 IP 地址即可（token 不变）；核心默认监听 `0.0.0.0:19600`（明文 HTTP）。
 
-### 2. DSH 插件
+## MCP 工具
 
-本仓库根目录就是 DSH 插件 bundle（`package.json` + `cordis.patch.yml` + `index.js` + `client.js`），三种方式任选：
+| 工具 | 作用 |
+|---|---|
+| `chmlfrp_status` | 核心版本、SSO 登录状态、本地 frpc 实例 |
+| `chmlfrp_tunnels` | 当前账号隧道列表 + 本地实例（需 SSO） |
+| `chmlfrp_nodes` | 节点列表 + 节点状态 |
+| `chmlfrp_start` | 启动隧道（ids 逗号分隔；mode auto/args/config；也支持传 command 一键启动命令） |
+| `chmlfrp_stop` | 停止本地实例（key 或 all=true） |
+| `chmlfrp_restart` | 重启本地实例（key） |
+| `chmlfrp_logs` | 查看本地实例日志尾部（key, lines） |
+| `chmlfrp_instances` | 本地 frpc 实例列表（参数已脱敏） |
+| `chmlfrp_config` | 生成节点配置内容（node, names） |
+| `chmlfrp_create` | 创建隧道（需要 SSO） |
+| `chmlfrp_update` | 修改隧道（需要 SSO） |
+| `chmlfrp_delete` | 删除隧道（不可恢复，需要 SSO） |
+| `chmlfrp_run` | 转发官方一键启动命令/参数，无需登录 |
+| `chmlfrp_sso_status` | SSO 登录状态 |
+| `chmlfrp_sso_login` | SSO 登录：不传 url 返回授权链接；传回调 URL 完成登录并保存 `sso.json` |
+| `chmlfrp_sso_refresh` | 用 refresh_token 刷新 SSO 令牌 |
+| `chmlfrp_sso_logout` | 退出 SSO 登录并删除 `sso.json` |
 
-**方式一（推荐，GitHub 地址）**：DSH Web → **Plugins → Add plugin**，填：
+## SSO 登录流程
 
-```
-https://github.com/weimourenvip/dsh-chmlfrp
-```
+1. 调 `chmlfrp_sso_login`（不传参数）→ 返回 `authorize_url`：`https://cf-v2.uapis.cn/sso/authorize?return_url=https://example.com/`
+2. 在浏览器打开并登录 ChmlFrp；登录后浏览器跳转到类似 `https://example.com/#access_token=...&refresh_token=...&expires_at=...` 的地址。
+3. 复制整条地址，再调用 `chmlfrp_sso_login { "url": "<整条地址>" }` → 核心校验并保存到 `chmlfrp-data/sso.json`。
+4. 令牌过期时核心会自动用 refresh_token 刷新；`chmlfrp_sso_logout` 退出。
 
-或命令行：
+终端同样可以：`sso`（看状态/授权链接）、`sso <回调完整地址>`、`sso status`、`sso refresh`、`sso logout`。
 
-```sh
-dsh plugin --profile <你的profile> add github:weimourenvip/dsh-chmlfrp
-```
+## 终端命令与启动参数
 
-**方式二（tgz）**：从 Release 下载 `dsh-chmlfrp-<版本>.tgz`，Add plugin 里填该 tgz 的绝对路径；或 `dsh plugin ... add ./dsh-chmlfrp-<版本>.tgz`。
-
-**方式三（本地目录）**：克隆本仓库后，填仓库根目录的绝对路径。
-
-## 使用
-
-1. 运行核心程序，复制终端打印的**连接地址**（含 token 与 renew）。
-2. DSH → 插件 → **dsh-chmlfrp** 页面 → 在「核心程序」粘贴地址 → **测试连接** → **保存并连接**。
-3. 「账号（ChmlFrp SSO）」→ 打开授权页 → 登录后把浏览器跳回来的整条地址（含 `#access_token=...`）粘贴回来 → **提交并登录**。
-4. 之后在页面里看隧道/实例，或直接让 AI 调用 `chmlfrp_*` 工具。
-
-> 页面入口：DSH Plugins 页 → 打开本 bundle 的详情页 → 配置区（`plugins.bundle.config`）。
-
-## 从源码构建
-
-需要 Go 1.23+、Python 3（仅拉取 frpc）、Node 20+（仅打包插件）。
-
-```sh
-# 1) 拉取 ChmlFrp 官方 frpc 并内嵌（下载到 core/internal/embedded/bin/，会覆盖仓库里的占位文件；请勿提交生成的二进制）
-python3 scripts/fetch_frpc.py --os linux --arch amd64
-
-# 2) 构建核心（或直接 python3 scripts/build_core.py --os linux --arch amd64）
-cd core
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/chmlfrp ./cmd/chmlfrp
-cd ..
-
-# 3) 打包插件
-npm pack --pack-destination dist
-```
-
-Go 交叉编译支持列表见 `scripts/fetch_frpc.py`（与 ChmlFrp 下载中心平台一致）：
-Linux `amd64, 386, arm, arm64, mips, mipsle, mips64, mips64le, riscv64`；Windows `amd64, 386, arm64`。
-
-推送 tag（如 `v0.1.2`）会触发 GitHub Actions 构建全部平台核心 + 插件 tgz + `SHA256SUMS` 并发布 Release。
-
-## 安全说明
-
-- 核心默认监听 **0.0.0.0:19600**，**明文 HTTP**——方便局域网/远程控制，但请自行确保网络可信（防火墙/VPN/TLS 反代）。
-- 连接地址里的 session / renew token 等同于控制权，**不要公开或提交到仓库**；泄露后可在核心终端执行 `revoke` 重置。
-- 插件会把 SSO 的 access/refresh token 存在 DSH 的 credentials 存储里，不落明文配置文件；核心不保存 SSO token。
-- 核心的 API 仅用 `Authorization/X-Chmlfrp-Core-Token` 鉴权，返回的实例参数中令牌已脱敏。
-- 请在可信网络中使用；AI 的删除等破坏性操作请自行确认。
+- 直接粘贴官方一键启动代码（如 `frpc -u <token> -p 123,456`）或 frpc 参数（如 `-c frpc.ini`）
+- `sso` / `sso <URL>` / `sso status` / `sso refresh` / `sso logout`
+- `list` / `log <key>` / `stop <key|all>` / `restart <key>` / `revoke` / `help` / `quit`
+- 启动参数：`--port 19600`、`--bind 0.0.0.0`、`--data-dir <路径>`、`--frpc <路径>`、`--api-base <URL>`、`--non-interactive`、`--silent`、`--keep-frpc`
+- 可选子命令：`chmlfrp exec -- <frpc 参数>` 直接内嵌 frpc 运行（前台）
 
 ## 数据目录
 
-- 核心：`chmlfrp-data/`（exe 旁）或 `--data-dir` 指定
-  - `auth.json`：renew token（0600）
-  - `bin/frpc[.exe]`：内嵌 frpc 解出（校验 sha256，避免重复写）
-  - `instances/<key>/{frpc.log,instance.json}` 及 `-c` 配置文件
-- 插件：DSH credentials 的 `dsh-chmlfrp/core`（核心地址/令牌）与 `dsh-chmlfrp/sso`
-
-## 目录结构
+默认在可执行文件旁边的 `chmlfrp-data/`（不可写时回退到用户目录），可用 `--data-dir` 指定：
 
 ```
-package.json              ┐
-cordis.patch.yml          │ DSH 插件 bundle（Host + Client）
-index.js / client.js      │ —— 位于仓库根目录，可直接用 GitHub 地址安装
-icon.svg / locale/        ┘
-core/                     Go 核心程序（单文件，内嵌 frpc）
-scripts/                  fetch_frpc.py / build_core.py
-docs/                     架构说明（ARCHITECTURE.md）+ 插件详情（DETAIL.md）
-.github/workflows/        CI + Release
+chmlfrp-data/
+├─ auth.json               MCP token（持久，Bearer 鉴权用）
+├─ sso.json                SSO 状态（access/refresh token、用户名、到期时间）
+├─ bin/frpc(.exe)          内嵌 frpc 解出（sha256 校验）
+└─ instances/<key>/        frpc.log / instance.json / frpc.ini
 ```
 
-## 已知限制
+## 构建
 
-- 无独立 Web UI（核心只有终端 + HTTP API）。
-- 无安装程序、无开机自启（可由智能体/用户自行设置）。
-- 仅支持 ChmlFrp 这一家。
-- 一键启动仅支持官方命令行参数/启动代码（暂不支持 `chmlfrp://` 深链）。
-- 正式登录仅 SSO，不提供账号密码登录。
+需要 Go 1.23+、Python 3。
+
+```sh
+python3 scripts/fetch_frpc.py --os linux --arch amd64   # 下载 ChmlFrp 官方 frpc 并内嵌
+python3 scripts/build_core.py --os linux --arch amd64  # 交叉编译到 dist/
+```
+
+推送 tag（如 `v0.2.0`）会触发 GitHub Actions 构建全部 12 个平台核心 + `SHA256SUMS.txt` 并发布 Release。
+
+## 安全说明
+
+- 核心默认监听 **0.0.0.0:19600**，**明文 HTTP**；MCP token 与 `sso.json` 中的 refresh_token 等同控制/账号凭据，请勿泄露，建议仅在可信网络或 VPN 中使用。
+- token 泄露后可在终端 `revoke` 重置（MCP 配置需要同步更新）。
+- `chmlfrp_delete` 不可恢复；MCP 客户端侧可按需开启工具确认/审批。
+- 建议把核心程序与数据目录放在专用文件夹（不要放桌面/下载），`sso.json` 权限为 0600。
 
 ## 常见问题
 
-- **Windows 双击后窗口一闪而过、或提示数据目录 Access is denied**：多为安全软件（如 360 安全卫士）拦截了未知程序的写文件操作。请把 `chmlfrp.exe` 加入信任/白名单后重试，或使用 `--data-dir <可写目录>` 指定数据目录。程序在启动失败时会弹窗显示具体错误。
-- **中文显示乱码**：v0.1.2 起已在 Windows 控制台设置 UTF-8（65001）。
-- **端口 19600 被占用**：交互界面会提示换端口 / 结束占用进程重试 / 退出；脚本模式可用 `--port`。
+- Windows 双击后窗口一闪而过或提示数据目录 `Access is denied`：多为安全软件（如 360 安全卫士）拦截写文件，请将 `chmlfrp.exe` 加入信任/白名单，或用 `--data-dir` 指向可写目录；启动失败会弹窗显示错误。
+- 端口 19600 被占用：交互模式提示换端口/结束占用进程/退出；脚本模式用 `--port`。
+- 中文显示：v0.1.2 起 Windows 控制台已设置 UTF-8。
+
+## 旧版
+
+`legacy/v0.1.2-plugin/`：v0.1.2 的 DSH 插件源码（package.json / index.js / client.js 等），不再随新版本维护；对应 tag `v0.1.2` 仍可安装使用。
 
 ## 许可证
 

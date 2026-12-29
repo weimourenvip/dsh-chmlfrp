@@ -275,3 +275,88 @@ func toBool(v interface{}) bool {
 		return false
 	}
 }
+
+// SSORefresh exchanges a refresh token for a new access token.
+// Official error shape: {"success":false,"message":"..."} ; success may wrap data.
+func (ch *ChmlClient) SSORefresh(refreshToken string) (accessToken, newRefresh string, expiresAt int64, err error) {
+	if refreshToken == "" {
+		return "", "", 0, errors.New("缺少 refresh_token")
+	}
+	b, _ := json.Marshal(map[string]string{"refresh_token": refreshToken})
+	req, err := http.NewRequest(http.MethodPost, ch.base+"/sso/refresh", bytes.NewReader(b))
+	if err != nil {
+		return "", "", 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := ch.hc.Do(req)
+	if err != nil {
+		return "", "", 0, fmt.Errorf("刷新令牌请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	var raw map[string]interface{}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return "", "", 0, fmt.Errorf("刷新令牌返回非 JSON (HTTP %d)", resp.StatusCode)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		msg, _ := raw["message"].(string)
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		return "", "", 0, errors.New("刷新令牌失败: " + msg)
+	}
+	if s, ok := raw["success"].(bool); ok && !s {
+		msg, _ := raw["message"].(string)
+		if msg == "" {
+			msg = "refresh_token 可能已失效，请重新 SSO 登录"
+		}
+		return "", "", 0, errors.New(msg)
+	}
+	d := raw
+	if inner, ok := raw["data"].(map[string]interface{}); ok {
+		d = inner
+	}
+	if v, ok := d["access_token"].(string); ok {
+		accessToken = v
+	} else if v, ok := d["token"].(string); ok {
+		accessToken = v
+	}
+	if accessToken == "" {
+		msg, _ := raw["message"].(string)
+		if msg == "" {
+			msg = "接口未返回 access_token"
+		}
+		return "", "", 0, errors.New("刷新令牌失败: " + msg)
+	}
+	newRefresh = refreshToken
+	if v, ok := d["refresh_token"].(string); ok && v != "" {
+		newRefresh = v
+	}
+	if v, ok := d["expires_at"].(float64); ok && v > 0 {
+		expiresAt = int64(v)
+		if expiresAt < 1_000_000_000_000 {
+			expiresAt *= 1000
+		}
+	} else if v, ok := d["expires_in"].(float64); ok && v > 0 {
+		expiresAt = time.Now().UnixMilli() + int64(v)*1000
+	}
+	return accessToken, newRefresh, expiresAt, nil
+}
+
+// SSOLogout is best-effort logout on the official side.
+func (ch *ChmlClient) SSOLogout(refreshToken string) {
+	if refreshToken == "" {
+		return
+	}
+	b, _ := json.Marshal(map[string]string{"refresh_token": refreshToken})
+	req, err := http.NewRequest(http.MethodPost, ch.base+"/sso/logout", bytes.NewReader(b))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := ch.hc.Do(req)
+	if err == nil {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+	}
+}

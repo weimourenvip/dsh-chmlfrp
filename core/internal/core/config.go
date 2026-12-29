@@ -12,7 +12,7 @@ import (
 const (
 	DefaultPort       = 19600
 	DefaultBind       = "0.0.0.0"
-	Version           = "0.1.2"
+	Version           = "0.2.0"
 	authFileName      = "auth.json"
 	dataDirFolderName = "chmlfrp-data"
 )
@@ -35,14 +35,13 @@ type AuthFile struct {
 }
 
 type Core struct {
-	mu           sync.RWMutex
-	opt          Options
-	dataDir      string
-	frpcPath     string
-	sessionToken string
-	auth         AuthFile
-	mgr          *Manager
-	api          *ChmlClient
+	mu       sync.RWMutex
+	opt      Options
+	dataDir  string
+	frpcPath string
+	auth     AuthFile
+	mgr      *Manager
+	api      *ChmlClient
 }
 
 // ResolveDataDir picks a portable data directory next to the executable,
@@ -126,12 +125,11 @@ func NewCore(opt Options) (*Core, error) {
 	}
 
 	c := &Core{
-		opt:          opt,
-		dataDir:      dataDir,
-		frpcPath:     frpcPath,
-		sessionToken: randHex(24),
-		auth:         auth,
-		api:          NewChmlClient(opt.APIBase),
+		opt:      opt,
+		dataDir:  dataDir,
+		frpcPath: frpcPath,
+		auth:     auth,
+		api:      NewChmlClient(opt.APIBase),
 	}
 	c.mgr = NewManager(frpcPath, dataDir)
 	return c, nil
@@ -168,31 +166,23 @@ func saveAuth(path string, a AuthFile) error {
 	return nil
 }
 
-func (c *Core) RotateTokens() (string, string) {
+// RotateToken replaces the persistent MCP token and returns the new value.
+func (c *Core) RotateToken() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.auth = AuthFile{RenewToken: randHex(32), CreatedAt: time.Now().Unix()}
-	c.sessionToken = randHex(24)
 	_ = saveAuth(filepath.Join(c.dataDir, authFileName), c.auth)
-	return c.sessionToken, c.auth.RenewToken
+	return c.auth.RenewToken
 }
 
-func (c *Core) Tokens() (session string, renew string) {
+// Token returns the persistent MCP token (stable across restarts).
+func (c *Core) Token() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.sessionToken, c.auth.RenewToken
+	return c.auth.RenewToken
 }
 
 func (c *Core) validToken(tok string) bool {
-	if tok == "" {
-		return false
-	}
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return tok == c.sessionToken || tok == c.auth.RenewToken
-}
-
-func (c *Core) validRenew(tok string) bool {
 	if tok == "" {
 		return false
 	}

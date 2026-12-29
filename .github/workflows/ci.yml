@@ -13,17 +13,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: 'stable'
-      - name: gofmt/vet/test
+      - name: gofmt / vet / test
         working-directory: core
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
           go test ./...
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: JS syntax
-        run: |
-          node --check index.js
-          cp client.js /tmp/client.mjs && node --check /tmp/client.mjs
-          node -e "const p=JSON.parse(require('fs').readFileSync('package.json','utf8')); if(p.name!=='dsh-chmlfrp') process.exit(1); console.log('plugin manifest ok')"

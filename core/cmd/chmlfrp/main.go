@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -68,7 +69,7 @@ func main() {
 	}
 	c.SetPort(actualPort)
 
-	srv := &http.Server{Handler: c.Handler()}
+	srv := &http.Server{Handler: c.MCPHandler()}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Fprintln(os.Stderr, "HTTP 服务异常:", err)
@@ -163,22 +164,43 @@ func localIPv4s() []string {
 }
 
 func printBanner(c *core.Core, port int) {
-	sess, renew := c.Tokens()
+	tok := c.Token()
 	fmt.Println("====================================================================")
 	fmt.Printf("  ChmlFrp Core v%s 已启动  (PID %d)\n", core.Version, os.Getpid())
 	fmt.Printf("  监听:     http://%s:%d\n", c.BindAddr(), port)
 	fmt.Printf("  数据目录: %s\n", c.DataDir())
 	fmt.Printf("  frpc:     %s\n", c.FrpcPath())
 	fmt.Println("--------------------------------------------------------------------")
-	fmt.Println("  连接地址（复制整行粘贴到 DSH 插件里，点测试连接）：")
-	fmt.Printf("    本机:   http://127.0.0.1:%d/?token=%s&renew=%s\n", port, sess, renew)
+	fmt.Println("  MCP HTTP 端点（Streamable HTTP, JSON-RPC 2.0）:")
+	fmt.Printf("    本地:   http://127.0.0.1:%d/mcp\n", port)
 	for _, ip := range localIPv4s() {
-		fmt.Printf("    远程:   http://%s:%d/?token=%s&renew=%s\n", ip, port, sess, renew)
+		fmt.Printf("    远程:   http://%s:%d/mcp\n", ip, port)
 	}
+	fmt.Println("  鉴权头（任一）:")
+	fmt.Printf("    Authorization: Bearer %s\n", tok)
+	fmt.Printf("    X-Chmlfrp-Core-Token: %s\n", tok)
+	fmt.Println("--------------------------------------------------------------------")
+	fmt.Println("  可直接粘贴给 MCP 客户端的配置（本地）:")
+	snippet := map[string]interface{}{
+		"mcpServers": map[string]interface{}{
+			"chmlfrp": map[string]interface{}{
+				"type": "http",
+				"url":  fmt.Sprintf("http://127.0.0.1:%d/mcp", port),
+				"headers": map[string]string{
+					"Authorization": "Bearer " + tok,
+				},
+			},
+		},
+	}
+	if b, err := json.MarshalIndent(snippet, "  ", "  "); err == nil {
+		fmt.Printf("  %s\n", string(b))
+	}
+	fmt.Println("  （远程/局域网使用时把上面配置里的 url 换成对应“远程”地址；token 不变）")
 	fmt.Println("====================================================================")
 	fmt.Println("现在可以输入：")
+	fmt.Println("  · sso（查看授权链接/登录状态） | sso <回调完整URL> | sso status | sso refresh | sso logout")
 	fmt.Println("  · 直接粘贴官方一键启动代码（如 frpc -u <token> -p 123,456）或 frpc 参数")
-	fmt.Println("  · list / log <key> / stop <key|all> / revoke（重置令牌）/ help / quit")
+	fmt.Println("  · list / log <key> / stop <key|all> / restart <key> / revoke（重置 MCP token）/ help / quit")
 	fmt.Print("> ")
 }
 
@@ -199,11 +221,37 @@ func terminalLoop(c *core.Core, shutdown func()) {
 			shutdown()
 			return
 		case line == "help":
-			fmt.Println("命令：直接粘贴一键启动命令/frpc参数 | list | log <key> | stop <key|all> | restart <key> | revoke | quit")
+			fmt.Println("命令：sso（授权链接）| sso <回调URL> | sso status | sso refresh | sso logout | 直接粘贴一键启动命令/frpc参数 | list | log <key> | stop <key|all> | restart <key> | revoke | quit")
 		case line == "revoke":
-			_, _ = c.RotateTokens()
-			fmt.Println("已重置令牌，旧令牌立即失效。请使用下方新连接地址：")
+			_ = c.RotateToken()
+			fmt.Println("已重置 MCP token，旧配置立即失效。请使用下方新配置：")
 			printBanner(c, c.Port())
+		case line == "sso" || line == "sso status":
+			printSSOStatus(c)
+		case strings.HasPrefix(line, "sso "):
+			arg := strings.TrimSpace(strings.TrimPrefix(line, "sso "))
+			switch arg {
+			case "status":
+				printSSOStatus(c)
+			case "logout":
+				if err := c.SSOLogout(); err != nil {
+					fmt.Println("退出失败:", err)
+				} else {
+					fmt.Println("已退出 SSO 登录（已删除 sso.json）")
+				}
+			case "refresh":
+				if s, err := c.SSORefresh(); err != nil {
+					fmt.Println("刷新失败:", err)
+				} else {
+					fmt.Printf("已刷新：%s（expires_at=%d）\n", s.Username, s.ExpiresAt)
+				}
+			default:
+				if s, err := c.SSOLogin(arg); err != nil {
+					fmt.Println("SSO 登录失败:", err)
+				} else {
+					fmt.Printf("SSO 登录成功：%s（%s）\n", s.Username, s.Email)
+				}
+			}
 		case line == "list" || line == "status":
 			for _, inst := range c.Manager().List() {
 				st := "已停止"
@@ -245,6 +293,19 @@ func terminalLoop(c *core.Core, shutdown func()) {
 		}
 		fmt.Print("> ")
 	}
+}
+
+func printSSOStatus(c *core.Core) {
+	if s, err := c.ReadSSO(); err == nil {
+		fmt.Printf("已登录 ChmlFrp：%s（%s），令牌到期: %d\n", s.Username, s.Email, s.ExpiresAt)
+		fmt.Printf("SSO 状态文件：%s\n", c.DataDir()+string(os.PathSeparator)+"sso.json")
+		return
+	}
+	fmt.Println("尚未登录 SSO。")
+	fmt.Println("1) 在浏览器打开以下授权链接并登录 ChmlFrp：")
+	fmt.Println("   " + core.SSOAuthorizeURL())
+	fmt.Println("2) 登录后把浏览器跳转回来的完整地址（含 #access_token=...）粘贴到终端：")
+	fmt.Println("   sso <回调完整地址>")
 }
 
 func runExec(args []string) {
