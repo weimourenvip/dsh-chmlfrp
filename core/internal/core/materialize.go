@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/weimourenvip/dsh-chmlfrp/core/internal/embedded"
+	"github.com/weimourenvip/chmlfrp-MCP/core/internal/embedded"
 )
 
 // materializeFrpc writes the embedded ChmlFrp frpc binary into the data dir

@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/weimourenvip/dsh-chmlfrp/core/internal/core"
-	"github.com/weimourenvip/dsh-chmlfrp/core/internal/embedded"
+	"github.com/weimourenvip/chmlfrp-MCP/core/internal/core"
+	"github.com/weimourenvip/chmlfrp-MCP/core/internal/embedded"
 )
 
 func stdinIsTerminal() bool {

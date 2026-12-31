@@ -1,4 +1,4 @@
-# dsh-chmlfrp（ChmlFrp Core · MCP）
+# chmlfrp-MCP（ChmlFrp Core · MCP）
 
 ChmlFrp 隧道管理的**独立核心程序**：单文件（Go），内嵌 ChmlFrp 官方 frpc，内置 **MCP（Model Context Protocol）HTTP 服务**。
 不再依赖 DSH 插件，任何支持 MCP 的客户端（DSH、Claude Desktop、Cursor 等）都可以直接连接。
